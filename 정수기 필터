@@ -1,0 +1,278 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>카메라 테스트</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #111827;
+      color: white;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: 40px auto;
+      padding: 25px;
+      background: #1f2937;
+      border-radius: 16px;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+    }
+
+    .description {
+      color: #cbd5e1;
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+
+    video {
+      width: 100%;
+      max-height: 450px;
+      background: black;
+      border-radius: 12px;
+      object-fit: contain;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    button {
+      padding: 13px 25px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #startBtn {
+      background: #22c55e;
+      color: white;
+    }
+
+    #stopBtn {
+      background: #ef4444;
+      color: white;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #status {
+      margin-top: 20px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #374151;
+      color: #e5e7eb;
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    .privacy {
+      margin-top: 20px;
+      font-size: 13px;
+      line-height: 1.7;
+      color: #a7f3d0;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <h1>📷 카메라 테스트</h1>
+
+    <p class="description">
+      카메라를 켜고 실시간 영상을 확인할 수 있습니다.
+    </p>
+
+    <video
+      id="camera"
+      autoplay
+      playsinline
+      muted
+    ></video>
+
+    <div class="buttons">
+
+      <button id="startBtn">
+        카메라 켜기
+      </button>
+
+      <button id="stopBtn" disabled>
+        카메라 끄기
+      </button>
+
+    </div>
+
+    <div id="status" role="status" aria-live="polite">
+      카메라가 꺼져 있습니다.
+    </div>
+
+    <div class="privacy">
+      🔒 개인정보 보호 안내<br>
+      영상과 오디오는 저장되지 않습니다.<br>
+      외부 서버로 전송되지 않습니다.<br>
+      마이크는 사용하지 않습니다.
+    </div>
+
+  </div>
+
+  <script>
+    const video = document.getElementById("camera");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const status = document.getElementById("status");
+
+    let cameraStream = null;
+
+    // 카메라 켜기
+    async function startCamera() {
+
+      if (!navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia) {
+
+        status.textContent =
+          "오류: 이 브라우저에서는 카메라 기능을 사용할 수 없습니다. HTTPS 환경에서 접속해주세요.";
+
+        return;
+      }
+
+      try {
+
+        status.textContent =
+          "카메라 접근 권한을 요청하고 있습니다.";
+
+        cameraStream =
+          await navigator.mediaDevices.getUserMedia({
+
+            video: {
+              facingMode: "user"
+            },
+
+            audio: false
+
+          });
+
+        video.srcObject = cameraStream;
+
+        await video.play();
+
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+
+        status.textContent =
+          "카메라가 정상적으로 켜졌습니다.";
+
+      } catch (error) {
+
+        stopCamera();
+
+        let message = "카메라를 실행할 수 없습니다.";
+
+        switch (error.name) {
+
+          case "NotAllowedError":
+            message =
+              "카메라 권한이 거부되었습니다. 브라우저 설정에서 카메라 권한을 허용해주세요.";
+            break;
+
+          case "NotFoundError":
+            message =
+              "사용 가능한 카메라를 찾을 수 없습니다.";
+            break;
+
+          case "NotReadableError":
+            message =
+              "카메라가 다른 프로그램에서 사용 중이거나 장치에 접근할 수 없습니다.";
+            break;
+
+          case "OverconstrainedError":
+            message =
+              "요청한 카메라 설정을 지원하지 않습니다.";
+            break;
+
+          case "SecurityError":
+            message =
+              "보안 정책으로 카메라 접근이 차단되었습니다. HTTPS 환경을 확인해주세요.";
+            break;
+
+          case "AbortError":
+            message =
+              "카메라 실행이 중단되었습니다. 다시 시도해주세요.";
+            break;
+
+          default:
+            message =
+              "카메라 오류: " + error.message;
+        }
+
+        status.textContent = "⚠️ " + message;
+
+      }
+    }
+
+    // 카메라 끄기
+    function stopCamera() {
+
+      if (cameraStream) {
+
+        cameraStream.getTracks().forEach(track => {
+          track.stop();
+        });
+
+        cameraStream = null;
+      }
+
+      video.pause();
+      video.srcObject = null;
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+
+      status.textContent =
+        "카메라가 꺼졌습니다.";
+    }
+
+    // 버튼 이벤트
+    startBtn.addEventListener(
+      "click",
+      startCamera
+    );
+
+    stopBtn.addEventListener(
+      "click",
+      stopCamera
+    );
+
+    // 페이지를 떠날 때 카메라 종료
+    window.addEventListener(
+      "pagehide",
+      stopCamera
+    );
+
+  </script>
+
+</body>
+</html>
